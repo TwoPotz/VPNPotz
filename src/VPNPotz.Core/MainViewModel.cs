@@ -1,9 +1,14 @@
+using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace VPNPotz.Core;
 
-public enum AppState { Loading, Unavailable, Ready, Connecting, Active, Disconnecting }
+public enum AppState { Loading, Unavailable, Ready, Connecting, Active, Disconnecting, Stuck }
 
 public sealed class MainViewModel(IVpnClient vpn, LoginSession session, SettingsStore settings) : INotifyPropertyChanged
 {
@@ -22,9 +27,10 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     public AppState State { get; private set; } = AppState.Loading;
     public string? Error { get; private set; }
     public bool NeedsWindscribe { get; private set; }
+    public bool CanConfirmOff { get; private set; }
     public bool NeedsRiot { get; private set; }
 
-    // --- Ubicaciones ---
+    // --- Locations ---
     public IReadOnlyList<VpnLocation> Locations { get; private set; } = [];
 
     public VpnLocation? Selected
@@ -33,7 +39,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
         set { selected = value; justFinished = false; Refresh(); }
     }
 
-    /// <summary>La lista borra su selección al filtrar; eso no debe borrar la elección del usuario.</summary>
+    /// <summary>The list drops its selection while filtering; that must not drop the user's choice.</summary>
     public VpnLocation? SelectedInList
     {
         get => selected is not null && Locations.Contains(selected) ? selected : null;
@@ -47,7 +53,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     }
 
     public string? EmptyText => Locations.Count > 0 || all.Count == 0 ? null
-        : $"Windscribe no ofrece «{searchText.Trim()}» en tu lista.";
+        : $"Windscribe does not list “{searchText.Trim()}” for you.";
 
     void Filter()
     {
@@ -57,7 +63,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
         if (!next.SequenceEqual(Locations)) Locations = next;
     }
 
-    // --- Estado para la vista ---
+    // --- View state ---
     public bool CanChoose => State == AppState.Ready;
     public bool CanStart => State == AppState.Ready && selected is not null;
     public bool ShowStart => State is AppState.Ready or AppState.Loading;
@@ -71,33 +77,35 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
 
     public string Headline => State switch
     {
-        AppState.Loading => "Buscando ciudades",
-        AppState.Unavailable => NeedsWindscribe ? "Falta Windscribe" : "Windscribe no responde",
-        AppState.Connecting => IsCancelling ? "Cancelando" : $"Conectando a {selected?.City}",
-        AppState.Active => "Inicia sesión en Riot",
-        AppState.Disconnecting => "Desconectando la VPN",
-        _ when justFinished => "Listo, a jugar",
-        _ => selected is null ? "Elige una ciudad" : $"Saldrás por {selected.City}",
+        AppState.Loading => "Loading cities",
+        AppState.Unavailable => NeedsWindscribe ? "Windscribe is missing" : "Windscribe is not responding",
+        AppState.Connecting => IsCancelling ? "Cancelling" : $"Connecting to {selected?.City}",
+        AppState.Active => "Sign in to Riot",
+        AppState.Disconnecting => "Disconnecting the VPN",
+        AppState.Stuck => "The VPN may still be on",
+        _ when justFinished => "Done. Go play",
+        _ => selected is null ? "Choose a city" : $"Log in from {selected.City}",
     };
 
     public string Detail => State switch
     {
-        AppState.Loading => "Consultando la lista de tu cuenta de Windscribe.",
+        AppState.Loading => "Asking Windscribe which cities your account can use.",
         AppState.Unavailable => NeedsWindscribe
-            ? "Instálalo, inicia sesión con tu cuenta gratuita y vuelve a intentarlo."
-            : "Abre Windscribe, comprueba que iniciaste sesión y vuelve a intentarlo.",
-        AppState.Connecting => "Riot se abrirá solo cuando la nueva IP esté confirmada.",
-        AppState.Active => "Cuando hayas entrado, pulsa «Ya entré» para volver a tu conexión normal.",
-        AppState.Disconnecting => "Volviendo a tu conexión normal.",
-        _ when justFinished => "La VPN está desconectada. Juegas con tu conexión normal.",
-        _ => selected is null ? "Tu login en Riot saldrá desde ahí." : "La VPN se usa solo para el login. Después juegas con tu conexión normal.",
+            ? "Install it, sign in with your free account and try again."
+            : "Open Windscribe, make sure you are signed in and try again.",
+        AppState.Connecting => "Riot opens only after the new IP is confirmed.",
+        AppState.Active => "Once you are in, press “I'm logged in” to go back to your normal connection.",
+        AppState.Stuck => "Riot was not opened. Disconnect before you play.",
+        AppState.Disconnecting => "Going back to your normal connection.",
+        _ when justFinished => "The VPN is off. You are playing on your normal connection.",
+        _ => selected is null ? "Your Riot login will come from there." : "The VPN is used for the login only. You play on your normal connection.",
     };
 
-    public string OriginText => origin is not null ? Describe(origin) : "Se comprueba al conectar";
-    public string ExitText => exit is not null ? Describe(exit) : selected is null ? "Sin elegir" : selected.FullName;
-    public string RiotText => IsActive ? "Abierto. Inicia sesión" : justFinished ? "Login terminado" : "Se abre con la IP confirmada";
+    public string OriginText => origin is not null ? Describe(origin) : "Checked when you connect";
+    public string ExitText => exit is not null ? Describe(exit) : selected is null ? "Not chosen" : selected.FullName;
+    public string RiotText => IsActive ? "Open. Sign in now" : justFinished ? "Login finished" : "Opens once the IP is confirmed";
 
-    // El logo se apaga al conectar y cada pieza se enciende cuando su paso está confirmado.
+    // The logo dims while connecting and each piece lights up when its step is confirmed.
     public bool OriginLit => !IsConnecting || origin is not null;
     public bool ExitLit => !IsConnecting || exit is not null;
     public bool RiotLit => !IsConnecting;
@@ -107,10 +115,10 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     static string Describe(IpInfo ip) =>
         string.Join("  ·  ", new[] { ip.Ip, ip.City, ip.Country }.Where(s => s.Length > 0));
 
-    // --- Acciones ---
+    // --- Actions ---
     public async Task LoadAsync()
     {
-        if (State is AppState.Connecting or AppState.Active or AppState.Disconnecting) return;
+        if (State is not (AppState.Loading or AppState.Ready or AppState.Unavailable)) return;
         (State, Error, NeedsWindscribe) = (AppState.Loading, null, false);
         Refresh();
         try
@@ -143,16 +151,20 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
             settings.Save(settings.Load() with { LastLocation = location.DisplayName });
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is LoginException or VpnException)
+        catch (Exception e)
         {
             Error = e.Message;
             NeedsRiot = e is RiotNotFoundException;
         }
         cancel = null;
-        State = session.IsActive ? AppState.Active : AppState.Ready;
-        if (!session.IsActive) exit = null;
+        State = StateAfterSession();
+        CanConfirmOff = State == AppState.Stuck;
+        if (State != AppState.Active) exit = null;
         Refresh();
     }
+
+    AppState StateAfterSession() =>
+        !session.IsActive ? AppState.Ready : session.RiotOpened ? AppState.Active : AppState.Stuck;
 
     void OnProgress(LoginProgress p)
     {
@@ -168,35 +180,52 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
         Refresh();
     }
 
-    public Task FinishAsync() => State == AppState.Active ? running = DisconnectAsync() : Task.CompletedTask;
+    public Task FinishAsync() => State is AppState.Active or AppState.Stuck ? running = DisconnectAsync() : Task.CompletedTask;
 
     async Task DisconnectAsync()
     {
+        var wasStuck = State == AppState.Stuck;
         (State, Error) = (AppState.Disconnecting, null);
         Refresh();
         try
         {
             await session.FinishAsync();
-            (State, exit, justFinished) = (AppState.Ready, null, true);
+            (State, exit, justFinished) = (AppState.Ready, null, !wasStuck);
+            CanConfirmOff = false;
         }
         catch (VpnException e)
         {
-            (State, Error) = (AppState.Active, $"No pude desconectar la VPN. {e.Message} Reinténtalo o desconéctala en Windscribe.");
+            (State, Error, CanConfirmOff) = (StateAfterSession(), $"Could not disconnect the VPN. {e.Message} Try again or disconnect it in Windscribe.", true);
         }
         Refresh();
     }
 
-    // --- Cierre ---
+    /// <summary>The way out when the CLI cannot disconnect: the user checked Windscribe.</summary>
+    public void ConfirmVpnIsOff()
+    {
+        if (!session.IsActive || State is not (AppState.Active or AppState.Stuck)) return;
+        session.MarkVpnOff();
+        (State, Error, exit, CanConfirmOff) = (AppState.Ready, null, null, false);
+        Refresh();
+    }
+
+    /// <summary>Windows is shutting down: ask the CLI to disconnect without waiting.</summary>
+    public void DisconnectNow()
+    {
+        if (session.IsActive) _ = session.FinishAsync();
+    }
+
+    // --- Closing ---
     public bool MustCleanUp => !closeAnyway && (session.IsActive || IsConnecting);
 
-    /// <summary>Devuelve false si la VPN no se pudo desconectar; en ese caso, un segundo cierre sí se permite.</summary>
+    /// <summary>False if the VPN could not be disconnected; a second close is then allowed.</summary>
     public async Task<bool> CleanUpAsync()
     {
         Cancel();
         await running;
         await FinishAsync();
         if (!session.IsActive) return true;
-        Error += " Si vuelves a cerrar la ventana, la app se cerrará igualmente.";
+        Error += " Closing the window again will quit anyway.";
         closeAnyway = true;
         Refresh();
         return false;

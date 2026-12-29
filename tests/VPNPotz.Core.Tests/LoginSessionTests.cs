@@ -57,10 +57,10 @@ public class LoginSessionTests
     }
     [Fact] public async Task Failed_cleanup_stays_active_and_says_so()
     {
-        w.ConnectError = new VpnException("fallo"); w.DisconnectError = new VpnException("no");
+        w.ConnectError = new VpnException("broken"); w.DisconnectError = new VpnException("no");
         var s = w.Session();
         var e = await Assert.ThrowsAsync<LoginException>(() => s.StartAsync(FakeWorld.Dallas, null, default));
-        Assert.Contains("fallo", e.Message);
+        Assert.Contains("broken", e.Message);
         Assert.True(s.IsActive);
     }
     [Theory, InlineData(true, true), InlineData(false, false)]
@@ -85,5 +85,25 @@ public class LoginSessionTests
         w.DisconnectError = new VpnException("x");
         await Assert.ThrowsAsync<VpnException>(s.FinishAsync);
         Assert.True(s.IsActive);
+    }
+
+    [Fact] public async Task Initial_disconnect_timeout_stops_because_the_real_ip_is_unknown()
+    {
+        w.DisconnectError = new VpnTimeoutException(15);
+        await Assert.ThrowsAsync<VpnTimeoutException>(() => w.Session().StartAsync(FakeWorld.Dallas, null, default));
+        Assert.DoesNotContain("connect", w.Log);
+    }
+    [Fact] public async Task Cancel_during_the_last_ip_check_never_launches()
+    {
+        using var cts = new CancellationTokenSource();
+        w.OnCall = c => { if (c == "ip" && w.Log.Contains("connect")) cts.Cancel(); };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => w.Session().StartAsync(FakeWorld.Dallas, null, cts.Token));
+        Assert.DoesNotContain("launch", w.Log);
+    }
+    [Fact] public async Task Riot_opened_while_connecting_is_rejected()
+    {
+        w.OnCall = c => w.IsRunning |= c == "connect";
+        await FailsClean<LoginException>();
+        Assert.DoesNotContain("launch", w.Log);
     }
 }

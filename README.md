@@ -1,34 +1,37 @@
 # VPNPotz
 
-App de Windows para iniciar sesión en Riot Client desde la ciudad que elijas y después jugar con tu conexión normal. Usa tu cuenta gratuita de Windscribe.
+A Windows app that logs you in to Riot Client from the city you choose, then puts you back on your normal connection to play. It uses your free Windscribe account.
 
-## Uso
+- One `.exe` of about 180 KB. Nothing else to install: it runs on .NET Framework 4.8, included in Windows 10 (1903 or later) and Windows 11.
+- No background service, no polling and no timers while idle.
 
-1. Instala [Windscribe](https://windscribe.com/download) e inicia sesión.
-2. Cierra Riot Client, también en la bandeja del sistema.
-3. Abre `VPNPotz.exe`, elige una ciudad y pulsa **Conectar y abrir Riot**.
-4. Inicia sesión en Riot y pulsa **Ya entré**. La VPN se desconecta.
+## Use
 
-Riot solo se abre cuando la app confirma que tu IP cambió. Si algo falla, desconecta la VPN.
+1. Install [Windscribe](https://windscribe.com/download) and sign in.
+2. Quit Riot Client, including from the system tray.
+3. Open `VPNPotz.exe`, choose a city and press **Connect and open Riot**.
+4. Sign in to Riot and press **I'm logged in**. The VPN disconnects.
 
-## Límites
+Riot opens only after the app sees your IP change. If anything fails, the app disconnects the VPN.
 
-- Las ciudades y los datos disponibles dependen de tu plan de Windscribe.
-- No cambia la región de tu cuenta Riot ni mejora el ping.
-- Mientras la VPN está activa, pasa por ella el tráfico de todo el PC.
-- Entrar desde ciudades distintas puede activar verificaciones o bloqueos en Riot. Usa siempre la misma.
+## Limits
 
-## Privacidad
+- Cities and data allowance depend on your Windscribe plan.
+- It does not change your Riot account region or improve ping.
+- While the VPN is on, all traffic from the PC goes through it.
+- Logging in from different cities can trigger Riot checks or locks. Stick to one.
 
-No lee ni guarda credenciales. Consulta `ipinfo.io` para conocer tu IP pública, y guarda la última ciudad y las rutas de los programas en `%LOCALAPPDATA%\VPNPotz\settings.json`.
+## Privacy
 
-## Desarrollo
+It never reads or stores credentials. It asks `ipinfo.io` for your public IP, and saves the last city and program paths in `%LOCALAPPDATA%\VPNPotz\settings.txt`.
 
-Requiere el SDK de .NET 10.
+## Development
+
+Needs the .NET 10 SDK, on Windows or Linux.
 
 ```sh
-dotnet test
-dotnet publish src/VPNPotz.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+dotnet test --project tests/VPNPotz.Core.Tests
+dotnet build src/VPNPotz.App -c Release -o publish
 ```
 
-Proyecto independiente, sin relación con Riot Games ni Windscribe.
+Independent project, not affiliated with Riot Games or Windscribe. Flags: see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

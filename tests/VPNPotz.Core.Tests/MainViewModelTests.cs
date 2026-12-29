@@ -41,7 +41,7 @@ public class MainViewModelTests : IDisposable
         vm.Selected = FakeWorld.Dallas;
         vm.SearchText = "sao pa";
         Assert.Equal("São Paulo", Assert.Single(vm.Locations).City);
-        vm.SelectedInList = null; // lo que hace la lista al filtrar
+        vm.SelectedInList = null; // what the list does while filtering
         Assert.Equal(FakeWorld.Dallas, vm.Selected);
     }
     [Fact] public async Task Searching_a_city_outside_the_plan_says_so()
@@ -79,10 +79,10 @@ public class MainViewModelTests : IDisposable
     }
     [Fact] public async Task Failure_shows_error_and_allows_retry()
     {
-        w.ConnectError = new VpnException("Límite de datos");
+        w.ConnectError = new VpnException("Data limit");
         var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
         await vm.StartAsync();
-        Assert.Contains("Límite de datos", vm.Error);
+        Assert.Contains("Data limit", vm.Error);
         Assert.True(vm.CanStart);
     }
     [Fact] public async Task Missing_windscribe_asks_for_setup()
@@ -129,5 +129,26 @@ public class MainViewModelTests : IDisposable
         w.DisconnectGate.SetResult();
         Assert.True(await close);
         Assert.Null(vm.Error);
+    }
+
+    [Fact] public async Task Failed_cleanup_never_claims_riot_is_open_and_can_be_dismissed()
+    {
+        w.ConnectError = w.DisconnectError = new VpnException("x");
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        await vm.StartAsync();
+        Assert.Equal(AppState.Stuck, vm.State);
+        await vm.FinishAsync(); // retry still fails
+        Assert.Equal(AppState.Stuck, vm.State);
+        vm.ConfirmVpnIsOff();
+        Assert.Equal(AppState.Ready, vm.State);
+        Assert.False(vm.MustCleanUp);
+    }
+    [Fact] public async Task Unexpected_error_is_shown_instead_of_hanging()
+    {
+        w.LaunchError = new IOException("boom");
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        await vm.StartAsync();
+        Assert.Equal(AppState.Ready, vm.State);
+        Assert.Contains("boom", vm.Error);
     }
 }

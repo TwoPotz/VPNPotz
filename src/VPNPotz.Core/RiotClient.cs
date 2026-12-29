@@ -1,6 +1,9 @@
+using System;
+using System.IO;
+using System.Linq;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Text.Json;
+using System.Xml;
 
 namespace VPNPotz.Core;
 
@@ -19,14 +22,10 @@ public static class RiotClientLocator
     {
         try
         {
-            using var json = JsonDocument.Parse(installsJson);
-            if (json.RootElement.ValueKind != JsonValueKind.Object) return null;
-            foreach (var key in new[] { "rc_live", "rc_default" })
-                if (json.RootElement.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String && fileExists(v.GetString()!))
-                    return v.GetString();
+            var json = Json.Parse(installsJson);
+            return new[] { json.Text("rc_live"), json.Text("rc_default") }.FirstOrDefault(p => p is not null && fileExists(p));
         }
-        catch (JsonException) { }
-        return null;
+        catch (XmlException) { return null; }
     }
 
     public static string? FindInstalled()
@@ -57,6 +56,6 @@ public sealed class RiotLauncher : IRiotLauncher
         {
             using var _ = Process.Start(new ProcessStartInfo(ExePath!) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(ExePath)! });
         }
-        catch (Win32Exception e) { throw new LoginException($"No pude abrir Riot Client: {e.Message}"); }
+        catch (Win32Exception e) { throw new LoginException($"Could not open Riot Client: {e.Message}"); }
     }
 }

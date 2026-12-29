@@ -1,40 +1,28 @@
-# VPNPotz: launcher de login para Riot Client
+# VPNPotz: Riot login launcher
 
-Estado: aprobado el 2026-12-29.
+Approved 2026-12-29, then extended by the user: English everywhere, as light as possible, near-zero CPU, city picker, country flags.
 
-## Intención
-Iniciar sesión en Riot Client saliendo por otra ubicación, gratis, y jugar después con la conexión normal.
-El motivo concreto del usuario para cambiar la ubicación del login no está confirmado.
+## Goal
+Sign in to Riot Client from another city for free, then play on the normal connection.
 
-## Objetivos
-- Listar las ubicaciones que `windscribe-cli locations` devuelva para la cuenta del usuario.
-- "Conectar y abrir Riot": conectar, comprobar que cambió la IP pública, mostrar país y ciudad, abrir Riot Client.
-- "Ya entré": desconectar la VPN.
-- Si falla la conexión o la comprobación de IP, no abrir Riot, desconectar y mostrar el error.
-- Elegir la ciudad de salida, con buscador; avisar si la ciudad buscada no está disponible.
-- Recordar la última ubicación, para no saltar entre ciudades.
-- Usar el logo de TwoBotz en la ventana, el ejecutable y la cabecera (pedido por el usuario).
+## Behaviour
+- List the cities `windscribe-cli locations` returns, with search and country flags. Say so when a searched city is not listed.
+- Connect, confirm that the public IP changed, show it, and only then open Riot Client.
+- "I'm logged in" disconnects the VPN.
+- On any failure, cancel or window close: disconnect and do not open Riot.
+- If disconnecting fails, say that the VPN may still be on, and offer retry or "It's already off".
+- Remember the last city.
+- Use the TwoBotz logo. Its three pieces show the progress of the connection.
 
-## Fuera de alcance
-- Cambiar la región de una cuenta Riot, bajar el ping o tunelizar la partida.
-- Red VPN propia, túnel por proceso, rotación de cuentas de Windscribe.
-- Modificar Riot Client, tocar Vanguard o guardar credenciales.
+## Out of scope
+Changing the Riot account region, lowering ping, tunnelling matches, an own VPN network, per-process tunnels, rotating Windscribe accounts, modifying Riot Client or Vanguard, storing credentials.
 
-## Restricciones
-- Windows, C#/.NET. Costo cero.
-- Windscribe instalado y con sesión iniciada por el usuario; plan gratuito limitado en datos y ubicaciones.
-- La app no promete ciudades: Texas, California y Boston solo aparecen si la CLI las lista.
+## Technology
+- WinForms on .NET Framework 4.8 with custom-drawn controls: ships with Windows, so the app is one small file. An Avalonia version was built first and dropped: 50 MB.
+- `VPNPotz.Core` holds the logic and is tested on .NET 10. The app compiles the same source files.
 
-## Enfoques
-- **Windscribe Free + CLI (elegido):** permite elegir ubicación y automatizar; depende de un tercero.
-- Proton Free: datos ilimitados, pero no permite elegir ubicación.
-- VPN Gate: nodos de voluntarios con logs, inestables; descartado para un login.
-- VPS propios: control total, pero cuestan dinero por ubicación.
-
-## Por verificar en el PC del usuario
-- Ruta y formato de salida real de `windscribe-cli` en Windows.
-- Ubicaciones disponibles en el plan gratuito.
-- Si Riot mantiene la sesión cuando cambia la IP tras el login.
-
-## A criterio de quien implemente
-Servicio de geolocalización de IP, tiempos de espera y detección de la ruta de Riot Client.
+## To verify on Windows
+- The real path and output format of `windscribe-cli`, assumed to be `Region - City - Nickname`.
+- Which cities the free plan includes.
+- Whether Riot keeps the session when the IP changes after login.
+- Known limit: if another VPN is on and cannot be turned off, the "original" IP is that VPN's. The app stops if Windscribe does not answer, but cannot detect every case.

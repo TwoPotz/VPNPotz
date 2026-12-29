@@ -11,7 +11,7 @@ sealed class FakeRunner(ProcessResult result) : IProcessRunner
     }
 }
 
-/// VPN, IP y Riot falsos que comparten un registro de llamadas.
+/// Fake VPN, IP and Riot sharing one call log.
 sealed class FakeWorld : IVpnClient, IIpInfoClient, IRiotLauncher
 {
     public static readonly VpnLocation Dallas = new("US Central - Dallas - Ranch", "Ranch");
@@ -19,6 +19,8 @@ sealed class FakeWorld : IVpnClient, IIpInfoClient, IRiotLauncher
     public static readonly IpInfo Exit = new("203.0.113.5", "Dallas", "Texas", "US");
 
     public List<string> Log = [];
+    public Action<string>? OnCall;
+    void Call(string name) { Log.Add(name); OnCall?.Invoke(name); }
     public List<VpnLocation> Available = [Dallas, new("Canada East - Toronto - The 6", "The 6")];
     public Queue<IpInfo?> Ips = new([Home, Exit]);
     public Exception? ListError, ConnectError, DisconnectError, LaunchError;
@@ -30,25 +32,25 @@ sealed class FakeWorld : IVpnClient, IIpInfoClient, IRiotLauncher
         ListError is null ? Task.FromResult<IReadOnlyList<VpnLocation>>(Available) : throw ListError;
     public async Task ConnectAsync(VpnLocation l, CancellationToken ct)
     {
-        Log.Add("connect");
+        Call("connect");
         if (ConnectGate is not null) await ConnectGate.Task.WaitAsync(ct);
         if (ConnectError is not null) throw ConnectError;
     }
     public async Task DisconnectAsync(CancellationToken ct)
     {
-        Log.Add("disconnect");
+        Call("disconnect");
         if (DisconnectGate is not null) await DisconnectGate.Task;
         if (DisconnectError is not null) throw DisconnectError;
     }
     public Task<IpInfo> GetAsync(CancellationToken ct)
     {
-        Log.Add("ip");
+        Call("ip");
         var next = Ips.Count > 1 ? Ips.Dequeue() : Ips.Peek();
-        return next is null ? throw new HttpRequestException("sin red") : Task.FromResult(next);
+        return next is null ? throw new HttpRequestException("offline") : Task.FromResult(next);
     }
     public void Launch()
     {
-        Log.Add("launch");
+        Call("launch");
         if (LaunchError is not null) throw LaunchError;
     }
     public LoginSession Session() => new(this, this, this, TimeSpan.Zero);
