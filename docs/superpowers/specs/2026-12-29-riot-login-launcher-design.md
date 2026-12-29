@@ -12,6 +12,7 @@ El motivo concreto del usuario para cambiar la ubicación del login no está con
 - "Ya entré": desconectar la VPN.
 - Si falla la conexión o la comprobación de IP, no abrir Riot, desconectar y mostrar el error.
 - Recordar la última ubicación, para no saltar entre ciudades.
+- Usar el logo de TwoBotz en la ventana, el ejecutable y la cabecera (pedido por el usuario).
 
 ## Fuera de alcance
 - Cambiar la región de una cuenta Riot, bajar el ping o tunelizar la partida.
