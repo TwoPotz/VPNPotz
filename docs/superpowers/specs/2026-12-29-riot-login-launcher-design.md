@@ -11,6 +11,7 @@ El motivo concreto del usuario para cambiar la ubicación del login no está con
 - "Conectar y abrir Riot": conectar, comprobar que cambió la IP pública, mostrar país y ciudad, abrir Riot Client.
 - "Ya entré": desconectar la VPN.
 - Si falla la conexión o la comprobación de IP, no abrir Riot, desconectar y mostrar el error.
+- Elegir la ciudad de salida, con buscador; avisar si la ciudad buscada no está disponible.
 - Recordar la última ubicación, para no saltar entre ciudades.
 - Usar el logo de TwoBotz en la ventana, el ejecutable y la cabecera (pedido por el usuario).
 
@@ -36,4 +37,4 @@ El motivo concreto del usuario para cambiar la ubicación del login no está con
 - Si Riot mantiene la sesión cuando cambia la IP tras el login.
 
 ## A criterio de quien implemente
-Framework de UI, servicio de geolocalización de IP, tiempos de espera y detección de la ruta de Riot Client.
+Servicio de geolocalización de IP, tiempos de espera y detección de la ruta de Riot Client.

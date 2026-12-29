@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VPNPotz.App/VPNPotz.App.csproj" />
+    <Project Path="src/VPNPotz.Core/VPNPotz.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VPNPotz.Core.Tests/VPNPotz.Core.Tests.csproj" />
+  </Folder>
+</Solution>

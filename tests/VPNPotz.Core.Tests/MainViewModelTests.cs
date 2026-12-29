@@ -1,0 +1,133 @@
+using VPNPotz.Core;
+namespace VPNPotz.Core.Tests;
+
+public class MainViewModelTests : IDisposable
+{
+    readonly FakeWorld w = new();
+    readonly string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+    public void Dispose() => File.Delete(path);
+    MainViewModel Vm() => new(w, w.Session(), new SettingsStore(path));
+
+    [Fact] public void Settings_round_trip()
+    {
+        var s = new AppSettings("US Central - Dallas - Ranch", "a", "b");
+        new SettingsStore(path).Save(s);
+        Assert.Equal(s, new SettingsStore(path).Load());
+    }
+    [Theory, InlineData(null), InlineData("{"), InlineData("null")]
+    public void Corrupt_or_missing_settings_are_empty(string? content)
+    {
+        if (content is not null) File.WriteAllText(path, content);
+        Assert.Equal(new AppSettings(), new SettingsStore(path).Load());
+    }
+    [Fact] public async Task Remembers_location_only_if_still_available()
+    {
+        var vm = Vm();
+        await vm.LoadAsync();
+        Assert.Null(vm.Selected);
+        vm.Selected = FakeWorld.Dallas;
+        await vm.StartAsync();
+
+        var again = Vm(); await again.LoadAsync();
+        Assert.Equal(FakeWorld.Dallas, again.Selected);
+        w.Available.RemoveAt(0);
+        var gone = Vm(); await gone.LoadAsync();
+        Assert.Null(gone.Selected);
+    }
+    [Fact] public async Task Search_ignores_case_and_accents_and_keeps_selection()
+    {
+        w.Available.Add(new("Brazil - São Paulo - Samba", "Samba"));
+        var vm = Vm(); await vm.LoadAsync();
+        vm.Selected = FakeWorld.Dallas;
+        vm.SearchText = "sao pa";
+        Assert.Equal("São Paulo", Assert.Single(vm.Locations).City);
+        vm.SelectedInList = null; // lo que hace la lista al filtrar
+        Assert.Equal(FakeWorld.Dallas, vm.Selected);
+    }
+    [Fact] public async Task Searching_a_city_outside_the_plan_says_so()
+    {
+        var vm = Vm(); await vm.LoadAsync();
+        vm.SearchText = "Boston";
+        Assert.Empty(vm.Locations);
+        Assert.Contains("Boston", vm.EmptyText);
+        vm.SearchText = "";
+        Assert.Null(vm.EmptyText);
+    }
+    [Fact] public async Task Full_flow_moves_through_states()
+    {
+        w.ConnectGate = new();
+        var vm = Vm(); await vm.LoadAsync();
+        Assert.False(vm.CanStart);
+        vm.Selected = FakeWorld.Dallas;
+        Assert.True(vm.CanStart);
+        var t = vm.StartAsync();
+        Assert.Equal(AppState.Connecting, vm.State);
+        w.ConnectGate.SetResult(); await t;
+        Assert.Equal(AppState.Active, vm.State);
+        Assert.Contains("203.0.113.5", vm.ExitText);
+        await vm.FinishAsync();
+        Assert.Equal(AppState.Ready, vm.State);
+        Assert.Null(vm.Error);
+    }
+    [Fact] public async Task Cancel_returns_to_ready_without_error()
+    {
+        w.ConnectGate = new();
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        var t = vm.StartAsync(); vm.Cancel(); await t;
+        Assert.Equal(AppState.Ready, vm.State);
+        Assert.Null(vm.Error);
+    }
+    [Fact] public async Task Failure_shows_error_and_allows_retry()
+    {
+        w.ConnectError = new VpnException("Límite de datos");
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        await vm.StartAsync();
+        Assert.Contains("Límite de datos", vm.Error);
+        Assert.True(vm.CanStart);
+    }
+    [Fact] public async Task Missing_windscribe_asks_for_setup()
+    {
+        w.ListError = new WindscribeNotFoundException();
+        var vm = Vm(); await vm.LoadAsync();
+        Assert.Equal(AppState.Unavailable, vm.State);
+        Assert.True(vm.NeedsWindscribe);
+    }
+    [Fact] public async Task Missing_riot_offers_to_locate_it()
+    {
+        w.IsInstalled = false;
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        await vm.StartAsync();
+        Assert.True(vm.NeedsRiot);
+    }
+    [Fact] public async Task Close_cancels_a_pending_connection_and_disconnects()
+    {
+        w.ConnectGate = new();
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        _ = vm.StartAsync();
+        Assert.True(vm.MustCleanUp);
+        Assert.True(await vm.CleanUpAsync());
+        Assert.Equal("disconnect", w.Log.Last());
+        Assert.False(vm.MustCleanUp);
+    }
+    [Fact] public async Task Failed_close_reports_and_second_close_is_allowed()
+    {
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        await vm.StartAsync();
+        w.DisconnectError = new VpnException("x");
+        Assert.False(await vm.CleanUpAsync());
+        Assert.NotNull(vm.Error);
+        Assert.False(vm.MustCleanUp);
+    }
+    [Fact] public async Task Close_during_disconnect_waits_for_it()
+    {
+        var vm = Vm(); await vm.LoadAsync(); vm.Selected = FakeWorld.Dallas;
+        await vm.StartAsync();
+        w.DisconnectGate = new();
+        _ = vm.FinishAsync();
+        var close = vm.CleanUpAsync();
+        Assert.False(close.IsCompleted);
+        w.DisconnectGate.SetResult();
+        Assert.True(await close);
+        Assert.Null(vm.Error);
+    }
+}

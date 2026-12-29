@@ -1,0 +1,94 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="VPNPotz.App.App" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <!-- Amarillo, azul y rojo salen del logo de TwoBotz -->
+    <SolidColorBrush x:Key="Ground" Color="#13151B" />
+    <SolidColorBrush x:Key="Panel" Color="#1A1D25" />
+    <SolidColorBrush x:Key="Raised" Color="#252A35" />
+    <SolidColorBrush x:Key="Ink" Color="#F3F4F7" />
+    <SolidColorBrush x:Key="Muted" Color="#A0A7B6" />
+    <SolidColorBrush x:Key="Yellow" Color="#FFC341" />
+    <SolidColorBrush x:Key="Blue" Color="#2E9BE6" />
+    <SolidColorBrush x:Key="Red" Color="#FF4654" />
+    <SolidColorBrush x:Key="ButtonBackground" Color="#252A35" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#303746" />
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#1F232D" />
+    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="Transparent" />
+    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#6C7588" />
+    <SolidColorBrush x:Key="TextControlBackground" Color="#13151B" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#13151B" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#13151B" />
+    <SolidColorBrush x:Key="TextControlBackgroundDisabled" Color="#171A21" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#4A5266" />
+    <SolidColorBrush x:Key="TextControlBorderBrushDisabled" Color="#252A35" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8D95A6" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#8D95A6" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8D95A6" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundDisabled" Color="#6C7588" />
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#2E9BE6" RegionColor="#13151B" />
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{StaticResource Muted}" /></Style>
+
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Padding" Value="16,10" />
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="FontSize" Value="16" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Padding" Value="26,14" />
+      <Setter Property="Background" Value="{StaticResource Yellow}" />
+      <Setter Property="Foreground" Value="#1B1503" />
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFD06A" />
+      <Setter Property="Foreground" Value="#1B1503" />
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E8AC28" />
+      <Setter Property="Foreground" Value="#1B1503" />
+    </Style>
+    <Style Selector="Button.primary:disabled /template/ ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}" />
+      <Setter Property="Foreground" Value="#8790A2" />
+    </Style>
+
+    <Style Selector="ListBox.cities ListBoxItem">
+      <Setter Property="Padding" Value="12,9" />
+      <Setter Property="Margin" Value="0,1,6,1" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="ListBox.cities ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#17466B" />
+    </Style>
+    <Style Selector="ListBox.cities ListBoxItem:selected TextBlock.muted">
+      <Setter Property="Foreground" Value="#C9DDED" />
+    </Style>
+
+    <!-- Piezas del logo: apagadas hasta que su paso está confirmado -->
+    <Style Selector="Image.piece">
+      <Setter Property="Opacity" Value="0.14" />
+      <Setter Property="Transitions">
+        <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.35" /></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Image.piece.lit"><Setter Property="Opacity" Value="1" /></Style>
+    <Style Selector="Image.piece.busy">
+      <Style.Animations>
+        <Animation Duration="0:0:0.9" IterationCount="Infinite" PlaybackDirection="Alternate" Easing="SineEaseInOut">
+          <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0.18" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="Opacity" Value="0.65" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </Application.Styles>
+</Application>

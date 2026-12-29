@@ -6,7 +6,15 @@
 
 **Architecture:** `VPNPotz.Core` contiene la lógica sin dependencias de Windows y se prueba en Linux. `VPNPotz.App` es una ventana WinForms fina sobre `LoginSession`. La VPN se controla solo mediante `windscribe-cli`.
 
-**Tech Stack:** .NET 10, C#, WinForms, xUnit.
+**Tech Stack:** .NET 10, C#, Avalonia 12, xUnit v3.
+
+**Cambios durante la implementación (prevalecen sobre las tareas de abajo):**
+- Avalonia sustituye a WinForms y se admiten sus paquetes NuGet (MIT): mejor interfaz, y se puede revisar con capturas desde Linux. La app usa `net10.0`.
+- El estado de la ventana vive en `MainViewModel` (Core), con tests.
+- El logo se muestra en tres piezas que se encienden con cada paso confirmado.
+- La lista es por ciudad y tiene buscador; si la ciudad no está, lo dice.
+- Un fallo al desconectar antes de empezar se tolera, porque puede no haber VPN activa.
+- `StartAsync` recibe un callback de progreso; `SettingsStore` guarda también las rutas elegidas.
 
 **Spec:** `docs/superpowers/specs/2026-12-29-riot-login-launcher-design.md`
 
