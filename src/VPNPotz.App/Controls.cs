@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using VPNPotz.Core;
 
@@ -157,6 +158,16 @@ sealed class CityList : ListBox
         BackColor = Theme.Panel;
         AccessibleName = "Available cities";
     }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
+        try { SetWindowTheme(Handle, "DarkMode_Explorer", null); } // Dark scroll bar, where Windows has one.
+        catch (Exception x) when (x is DllNotFoundException or EntryPointNotFoundException) { }
+    }
+
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr window, string app, string? ids);
 
     Size FlagSize => new((int)(28 * scale), (int)(21 * scale));
 

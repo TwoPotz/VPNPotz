@@ -36,7 +36,8 @@ public sealed class MainForm : Form
     public MainForm(MainViewModel vm)
     {
         this.vm = vm;
-        using (var g = CreateGraphics()) scale = g.DpiX / 96f;
+        // Not CreateGraphics(): that creates the window before its controls exist.
+        using (var g = Graphics.FromHwnd(IntPtr.Zero)) scale = g.DpiX / 96f;
 
         SuspendLayout();
         AutoScaleMode = AutoScaleMode.None; // every size below goes through S()
@@ -201,7 +202,7 @@ public sealed class MainForm : Form
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
-        if (confirmOff is not null) Arrange();
+        if (actions is not null) Arrange();
     }
 
     void Arrange()
@@ -318,10 +319,9 @@ public sealed class MainForm : Form
         if (Environment.OSVersion.Platform != PlatformID.Win32NT) return;
         try
         {
-            // Dark title bar and scroll bar. Older Windows builds ignore or lack these.
+            // Dark title bar. Older Windows builds ignore or lack it.
             var on = 1;
             DwmSetWindowAttribute(Handle, 20, ref on, sizeof(int));
-            SetWindowTheme(cities.Handle, "DarkMode_Explorer", null);
         }
         catch (Exception x) when (x is DllNotFoundException or EntryPointNotFoundException) { }
     }
@@ -333,5 +333,4 @@ public sealed class MainForm : Form
     }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
-    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr window, string app, string? ids);
 }

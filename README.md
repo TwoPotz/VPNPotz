@@ -92,7 +92,7 @@ You need Windows 10 (1903 or later) or Windows 11, and a Windscribe account.
 The file is not code-signed, so Windows SmartScreen may warn you. You can check the file with `Get-FileHash VPNPotz.exe`, or build it yourself instead.
 
 ```text
-SHA-256  1ac5f1c130b3dd957841df5f83938e3882877896485884aec8d424dc4c8eb4a5
+SHA-256  5d5852bf68b97c4e4f4577a4b328fe08478fb763be33b7084e8d3bd96ee230ae
 ```
 
 ### Add more cities

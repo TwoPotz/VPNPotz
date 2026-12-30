@@ -14,6 +14,11 @@ class P { static int Main(string[] a) {
 '@
 }
 
+# Dallas is remembered from last time, and any existing .exe stands in for Riot Client.
+$settings = "$env:LOCALAPPDATA\VPNPotz\settings.txt"
+New-Item -ItemType Directory -Force (Split-Path $settings) | Out-Null
+Set-Content $settings "location=US Central - Dallas - Ranch", "riot=C:\Windows\System32\where.exe"
+
 $p = Start-Process (Resolve-Path $Exe) -PassThru
 Start-Sleep 7
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -29,9 +34,20 @@ $names = @($root.FindAll('Descendants', $mine) | ForEach-Object { $_.Current.Nam
 $cpu = $p.TotalProcessorTime.TotalMilliseconds; Start-Sleep 5; $p.Refresh()
 $idle = [math]::Round($p.TotalProcessorTime.TotalMilliseconds - $cpu)
 $memory = [math]::Round($p.PrivateMemorySize64 / 1MB)
+
+# The fake VPN cannot change the IP, so Riot must not open.
+$result = ''
+$button = $root.FindAll('Descendants', $mine) | Where-Object { $_.Current.Name -eq 'Connect and open Riot' } | Select-Object -First 1
+if ($button) {
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    for ($i = 0; $i -lt 40 -and -not $result; $i++) {
+        Start-Sleep 1
+        $result = $root.FindAll('Descendants', $mine) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'Riot was not opened|Could not' } | Select-Object -First 1
+    }
+}
 $closed = $p.CloseMainWindow() -and $p.WaitForExit(5000)
 if (-not $closed) { Stop-Process $p -Force }
 
 $text = ($names -join ' | ') -replace '\s+', ' '
-Write-Output "::notice::$Exe idle CPU $idle ms in 5 s, private memory $memory MB, closed $closed. Window: $($text.Substring(0, [math]::Min(900, $text.Length)))"
-if ($names -notcontains 'Choose a city' -or -not $closed) { Write-Output "::error::$Exe did not open its main window correctly"; exit 1 }
+Write-Output "::notice::$Exe idle CPU $idle ms in 5 s, private memory $memory MB, closed $closed, connect said '$result'. Window: $($text.Substring(0, [math]::Min(900, $text.Length)))"
+if ($names -notcontains 'Log in from Dallas' -or $result -notmatch 'IP did not change' -or -not $closed) { Write-Output "::error::$Exe did not behave as expected"; exit 1 }
