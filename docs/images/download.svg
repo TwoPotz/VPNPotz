@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="64" viewBox="0 0 300 64" role="img" aria-label="Download for Windows">
+  <rect width="300" height="64" rx="12" fill="#FFC341"/>
+  <path d="M38 17v20m-9-8.500 9 9 9-9M26 46h24" fill="none" stroke="#1B1503" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="68" y="30" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#1B1503">Download for Windows</text>
+  <text x="68" y="49" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#4A3A08">VPNPotz.exe, 180 KB, no installer</text>
+</svg>

@@ -6,6 +6,8 @@
 
 **Log in to Riot Client from the city you choose, then play on your own connection.**
 
+<a href="https://github.com/TwoPotz/VPNPotz/releases/download/v0.1.0/VPNPotz.exe"><img src="docs/images/download.svg" alt="Download VPNPotz.exe for Windows" width="300"></a>
+
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-007ACC)
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204.8-FFC341)
 ![76 tests](https://img.shields.io/badge/tests-76-FF4654)
@@ -73,18 +75,25 @@ The app compiles the Core source files directly instead of referencing a library
 
 ## Get started
 
-You need Windows 10 (1903 or later) or Windows 11, and a Windscribe account. To build, you also need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+You need Windows 10 (1903 or later) or Windows 11, and a Windscribe account.
+
+1. **[Download VPNPotz.exe](https://github.com/TwoPotz/VPNPotz/releases/download/v0.1.0/VPNPotz.exe)**. There is nothing to install.
+2. Install [Windscribe](https://windscribe.com/download) and sign in. Turn off any other VPN.
+3. Quit Riot Client, including from the system tray.
+4. Open `VPNPotz.exe`, choose a city and press **Connect and open Riot**.
+5. Sign in to Riot and press **I'm logged in**.
+
+The file is not code-signed, so Windows SmartScreen may warn you. Its SHA-256 is in the [release notes](https://github.com/TwoPotz/VPNPotz/releases/tag/v0.1.0), and you can build it yourself instead.
+
+### Build from source
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```sh
 git clone https://github.com/TwoPotz/VPNPotz.git
 cd VPNPotz
 dotnet build src/VPNPotz.App -c Release -o publish
 ```
-
-1. Install [Windscribe](https://windscribe.com/download) and sign in. Turn off any other VPN.
-2. Quit Riot Client, including from the system tray.
-3. Open `publish/VPNPotz.exe`, choose a city and press **Connect and open Riot**.
-4. Sign in to Riot and press **I'm logged in**.
 
 Run the tests on Windows or Linux:
 
