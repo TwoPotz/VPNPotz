@@ -125,6 +125,10 @@ Still to verify on a real Windows PC:
 
 The app sends no analytics. It asks [ipinfo.io](https://ipinfo.io) for your public IP during a login, and stores only the last city and program paths in `%LOCALAPPDATA%\VPNPotz\settings.txt`.
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 Made by [TwoPotz](https://github.com/TwoPotz). Independent project, not affiliated with or endorsed by Riot Games or Windscribe. Flags from [flag-icons](https://github.com/lipis/flag-icons) (MIT), see [third-party notices](THIRD-PARTY-NOTICES.txt).
