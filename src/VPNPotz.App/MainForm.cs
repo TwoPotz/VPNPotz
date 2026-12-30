@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using VPNPotz.Core;
 
@@ -22,9 +23,9 @@ public sealed class MainForm : Form
     readonly CityList cities;
     readonly LogoView logo;
     readonly Label[] stepNames, stepValues;
-    readonly RoundButton reload, start, cancel, finish, retry, download, pickWindscribe, pickRiot, confirmOff;
+    readonly RoundButton reload, start, cancel, finish, retry, download, pickWindscribe, pickRiot, confirmOff, add, remove, getWireGuard;
     readonly RoundButton[] actions;
-    readonly Timer pulse = new() { Interval = 80 }; // runs only while connecting
+    readonly System.Windows.Forms.Timer pulse = new() { Interval = 80 }; // runs only while connecting
     IReadOnlyList<VpnLocation>? shown;
     bool syncing, closing;
     double phase;
@@ -61,7 +62,7 @@ public sealed class MainForm : Form
         search = new TextBox { BorderStyle = BorderStyle.None, BackColor = Theme.Ground, ForeColor = Theme.Ink, Font = Theme.Font(14 * scale), Width = S(264), AccessibleName = "Search city" };
         search.Location = new(S(12), (searchBox.Height - search.Height) / 2);
         placeholder = NewLabel(14, Theme.Muted);
-        placeholder.Text = "Search a city, for example Dallas";
+        placeholder.Text = "Search a city, state or country";
         placeholder.Cursor = Cursors.IBeam;
         placeholder.BackColor = Theme.Ground;
         Place(placeholder, S(9), search.Top, S(270));
@@ -69,7 +70,8 @@ public sealed class MainForm : Form
 
         cities = new CityList(scale) { Location = new(S(16), S(112)), Width = S(298) };
         empty = NewLabel(14, Theme.Muted);
-        side.Controls.AddRange([title, reload, searchBox, empty, cities]);
+        add = new RoundButton("Add WireGuard location", ButtonKind.Secondary, scale) { Left = S(16), Width = S(288) };
+        side.Controls.AddRange([title, reload, searchBox, empty, cities, add]);
 
         headline = NewLabel(32, Theme.Ink, bold: true);
         detail = NewLabel(15, Theme.Muted);
@@ -89,7 +91,9 @@ public sealed class MainForm : Form
         pickWindscribe = new("Find on my PC", ButtonKind.Secondary, scale);
         pickRiot = new("Find Riot Client", ButtonKind.Secondary, scale);
         confirmOff = new("It's already off", ButtonKind.Secondary, scale);
-        actions = [start, cancel, finish, retry, download, pickWindscribe, pickRiot, confirmOff];
+        remove = new("Remove location", ButtonKind.Secondary, scale);
+        getWireGuard = new("Get WireGuard", ButtonKind.Secondary, scale);
+        actions = [start, cancel, finish, retry, download, pickWindscribe, pickRiot, getWireGuard, confirmOff, remove];
 
         Controls.Add(side);
         Controls.AddRange([headline, detail, logo, .. stepNames, .. stepValues, error, .. actions]);
@@ -110,7 +114,10 @@ public sealed class MainForm : Form
         finish.Click += async (_, _) => await vm.FinishAsync();
         cancel.Click += (_, _) => vm.Cancel();
         confirmOff.Click += (_, _) => vm.ConfirmVpnIsOff();
-        download.Click += (_, _) => OpenDownloadPage();
+        download.Click += (_, _) => OpenPage("https://windscribe.com/download");
+        getWireGuard.Click += (_, _) => OpenPage("https://www.wireguard.com/install/");
+        remove.Click += async (_, _) => await vm.RemoveSelectedAsync();
+        add.Click += async (_, _) => await AddLocationsAsync();
         pickWindscribe.Click += async (_, _) =>
         {
             if (Pick("windscribe-cli.exe") is not { } path) return;
@@ -154,8 +161,9 @@ public sealed class MainForm : Form
         cities.Enabled = search.Enabled = vm.CanChoose;
         placeholder.Visible = search.TextLength == 0;
         reload.Enabled = vm.CanReload;
+        add.Enabled = vm.CanImport;
         cities.Visible = vm.EmptyText is null;
-        empty.Text = vm.EmptyText is { } t ? t + "\n\nOnly cities from your Windscribe list appear here. Try one nearby." : "";
+        empty.Text = vm.EmptyText is { } t ? t + "\n\nTry a city or state nearby, or add a WireGuard location." : "";
 
         headline.Text = vm.Headline;
         detail.Text = vm.Detail;
@@ -174,6 +182,8 @@ public sealed class MainForm : Form
         download.Visible = pickWindscribe.Visible = vm.NeedsWindscribe;
         pickRiot.Visible = vm.NeedsRiot && vm.State == AppState.Ready;
         confirmOff.Visible = vm.CanConfirmOff && (stuck || vm.IsActive);
+        remove.Visible = vm.CanRemove;
+        getWireGuard.Visible = vm.NeedsWireGuard && vm.State == AppState.Ready;
 
         pulse.Enabled = vm.IsConnecting;
         PaintLogo();
@@ -196,7 +206,8 @@ public sealed class MainForm : Form
 
     void Arrange()
     {
-        cities.Height = Math.Max(0, side.Height - cities.Top - S(12));
+        add.Top = side.Height - add.Height - S(16);
+        cities.Height = Math.Max(0, add.Top - cities.Top - S(12));
         Place(empty, S(24), S(120), S(268));
         int left = side.Width + S(44), width = ClientSize.Width - left - S(44);
 
@@ -244,6 +255,7 @@ public sealed class MainForm : Form
         b == start ? vm.ShowStart : b == cancel ? vm.IsConnecting : b == finish ? vm.IsActive
         : b == retry ? vm.IsUnavailable || vm.State == AppState.Stuck
         : b == download || b == pickWindscribe ? vm.NeedsWindscribe
+        : b == remove ? vm.CanRemove : b == getWireGuard ? vm.NeedsWireGuard && vm.State == AppState.Ready
         : b == pickRiot ? vm.NeedsRiot && vm.State == AppState.Ready
         : vm.CanConfirmOff && (vm.IsActive || vm.State == AppState.Stuck);
 
@@ -280,15 +292,23 @@ public sealed class MainForm : Form
         if (clean) Close();
     }
 
+    async Task AddLocationsAsync()
+    {
+        using var dialog = new OpenFileDialog { Title = "Choose WireGuard files", Filter = "WireGuard files (*.conf)|*.conf", Multiselect = true };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        await vm.ImportAsync(dialog.FileNames);
+        search.Text = vm.SearchText;
+    }
+
     string? Pick(string exe)
     {
         using var dialog = new OpenFileDialog { Title = $"Choose {exe}", Filter = $"{exe}|{exe}" };
         return dialog.ShowDialog(this) == DialogResult.OK ? dialog.FileName : null;
     }
 
-    static void OpenDownloadPage()
+    static void OpenPage(string url)
     {
-        try { Process.Start(new ProcessStartInfo("https://windscribe.com/download") { UseShellExecute = true })?.Dispose(); }
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
         catch (Win32Exception) { }
     }
 

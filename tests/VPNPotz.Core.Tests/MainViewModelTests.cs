@@ -53,6 +53,47 @@ public class MainViewModelTests : IDisposable
         vm.SearchText = "";
         Assert.Null(vm.EmptyText);
     }
+    [Theory, InlineData("texas"), InlineData("Dallas, Texas"), InlineData("united states dallas")]
+    public async Task Search_finds_a_city_by_state_or_country(string query)
+    {
+        var vm = Vm(); await vm.LoadAsync();
+        vm.SearchText = query;
+        Assert.Equal(FakeWorld.Dallas, Assert.Single(vm.Locations));
+    }
+    [Fact] public async Task Vpn_left_on_by_a_previous_run_asks_to_disconnect_first()
+    {
+        w.IsLeftOn = true;
+        var vm = Vm(); await vm.LoadAsync();
+        Assert.Equal(AppState.Stuck, vm.State);
+        Assert.Contains("previous", vm.Detail);
+        await vm.FinishAsync();
+        Assert.Equal(AppState.Ready, vm.State);
+        Assert.NotEmpty(vm.Locations);
+    }
+    [Fact] public async Task Import_reports_bad_files_and_selects_the_new_location()
+    {
+        var added = new VpnLocation("United States - Boston - US-FREE#7", "id", Imported: true);
+        var importer = new FakeImporter(added, w);
+        var vm = new MainViewModel(w, w.Session(), new SettingsStore(path), importer);
+        await vm.LoadAsync();
+        await vm.ImportAsync(["good.conf", "bad.conf"]);
+        Assert.Equal(added, vm.Selected);
+        Assert.Contains("bad.conf", vm.Error);
+        Assert.True(vm.CanRemove);
+        await vm.RemoveSelectedAsync();
+        Assert.DoesNotContain(added, vm.Locations);
+        Assert.Null(vm.Selected);
+    }
+    sealed class FakeImporter(VpnLocation added, FakeWorld w) : ILocationImporter
+    {
+        public Task<VpnLocation> ImportAsync(string file, CancellationToken ct)
+        {
+            if (file == "bad.conf") throw new VpnException("Not a WireGuard file.");
+            w.Available.Add(added);
+            return Task.FromResult(added);
+        }
+        public void Remove(VpnLocation l) => w.Available.Remove(l);
+    }
     [Fact] public async Task Full_flow_moves_through_states()
     {
         w.ConnectGate = new();

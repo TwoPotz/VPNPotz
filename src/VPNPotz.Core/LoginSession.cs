@@ -32,7 +32,7 @@ public sealed class LoginSession(IVpnClient vpn, IIpInfoClient ip, IRiotLauncher
         progress?.Invoke(new(LoginStage.CheckingOrigin));
         // A VPN that is already up would hide the real IP. The CLI may fail if none was, but no answer means we cannot tell.
         try { await vpn.DisconnectAsync(ct); }
-        catch (VpnException e) when (e is not (WindscribeNotFoundException or VpnTimeoutException)) { }
+        catch (VpnException e) when (e is not (WindscribeNotFoundException or VpnTimeoutException or TunnelStillOnException)) { }
 
         IpInfo origin;
         try { origin = await ip.GetAsync(ct); }
@@ -58,7 +58,7 @@ public sealed class LoginSession(IVpnClient vpn, IIpInfoClient ip, IRiotLauncher
             catch (VpnException)
             {
                 var cause = e is OperationCanceledException ? "Connection cancelled." : e.Message;
-                throw new LoginException($"{cause} The VPN may still be connected: check Windscribe.");
+                throw new LoginException($"{cause} The VPN may still be connected: check your VPN app.");
             }
             throw;
         }
@@ -70,7 +70,12 @@ public sealed class LoginSession(IVpnClient vpn, IIpInfoClient ip, IRiotLauncher
         MarkVpnOff();
     }
 
-    /// <summary>For when the user has checked Windscribe and the CLI keeps failing.</summary>
+    /// <summary>A previous run left the VPN on.</summary>
+    public void MarkVpnOn() => IsActive = true;
+
+    public void ReleaseOnShutdown() => vpn.ReleaseOnShutdown();
+
+    /// <summary>For when the user has checked and disconnecting keeps failing.</summary>
     public void MarkVpnOff() => IsActive = RiotOpened = false;
 
     void RequireRiotClosed()

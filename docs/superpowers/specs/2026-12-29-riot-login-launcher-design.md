@@ -11,6 +11,9 @@ Sign in to Riot Client from another city for free, then play on the normal conne
 - "I'm logged in" disconnects the VPN.
 - On any failure, cancel or window close: disconnect and do not open Riot.
 - If disconnecting fails, say that the VPN may still be on, and offer retry or "It's already off".
+- Import WireGuard files as extra locations. Refuse files with commands, store them encrypted, and allow removing them.
+- Search by city, US state or country.
+- If a WireGuard tunnel was left on, ask to disconnect it at startup.
 - Remember the last city.
 - Use the TwoBotz logo. Its three pieces show the progress of the connection.
 

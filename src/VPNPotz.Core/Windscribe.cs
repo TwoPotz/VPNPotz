@@ -15,14 +15,18 @@ public sealed class VpnTimeoutException(int seconds) : VpnException($"Windscribe
 public sealed class WindscribeNotFoundException() : VpnException("Windscribe was not found on this PC.");
 
 /// <summary>A location as the CLI lists it: "Region - City - Nickname".</summary>
-public record VpnLocation(string DisplayName, string ConnectArgument)
+public record VpnLocation(string DisplayName, string ConnectArgument, bool Imported = false, string? KnownState = null)
 {
     string[] Parts => LocationParser.Split(DisplayName);
     public string Region => Parts.Length > 1 ? Parts[0] : "";
     public string City => Parts.Length > 1 ? Parts[1] : DisplayName;
     public string Nickname => Parts.Length > 2 ? Parts.Last() : "";
-    public string FullName => Region.Length > 0 ? $"{City}, {Region}" : City;
-    public string Subtitle => string.Join("  ·  ", new[] { Region, Nickname }.Where(s => s.Length > 0));
+    /// <summary>US state, or empty.</summary>
+    public string State => KnownState ?? (Countries.Code(Region) == "us" ? States.Of(City) : "");
+    public string Title => State.Length > 0 && State != City ? $"{City}, {State}" : City;
+    public string FullName => State.Length > 0 || Region.Length == 0 ? Title : $"{City}, {Region}";
+    public string SearchText => $"{DisplayName} {State} {(Countries.Code(Region) is { } c ? Countries.Name(c) : "")}";
+    public string Subtitle => string.Join("  ·  ", new[] { Imported ? "WireGuard" : Region, Nickname }.Where(s => s.Length > 0));
 }
 
 public static class LocationParser
@@ -40,6 +44,12 @@ public interface IVpnClient
     Task<IReadOnlyList<VpnLocation>> ListLocationsAsync(CancellationToken ct);
     Task ConnectAsync(VpnLocation location, CancellationToken ct);
     Task DisconnectAsync(CancellationToken ct);
+    /// <summary>A problem that did not stop the list from loading.</summary>
+    string? Notice { get; }
+    /// <summary>A tunnel of this app is on, for example after a crash.</summary>
+    bool IsLeftOn { get; }
+    /// <summary>Windows is shutting down: do what can be done without waiting or asking.</summary>
+    void ReleaseOnShutdown();
 }
 
 public sealed class WindscribeClient(IProcessRunner runner) : IVpnClient
@@ -56,6 +66,10 @@ public sealed class WindscribeClient(IProcessRunner runner) : IVpnClient
     public Task ConnectAsync(VpnLocation location, CancellationToken ct) => RunAsync(["connect", location.ConnectArgument], 45, ct);
 
     public Task DisconnectAsync(CancellationToken ct) => RunAsync(["disconnect"], 15, ct);
+
+    public string? Notice => null;
+    public bool IsLeftOn => false; // The CLI has no verified way to tell.
+    public void ReleaseOnShutdown() => _ = DisconnectAsync(CancellationToken.None);
 
     async Task<string> RunAsync(string[] args, int seconds, CancellationToken ct)
     {

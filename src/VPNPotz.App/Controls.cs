@@ -203,7 +203,7 @@ sealed class CityList : ListBox
 
         const TextFormatFlags format = TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
         var line = new Rectangle(spot.Right + S(12), box.Y + S(7), box.Right - spot.Right - S(24), S(22));
-        TextRenderer.DrawText(e.Graphics, item.City, city, line, selected || Enabled ? Theme.Ink : Theme.Faint, format);
+        TextRenderer.DrawText(e.Graphics, item.Title, city, line, selected || Enabled ? Theme.Ink : Theme.Faint, format);
         line.Offset(0, S(21));
         TextRenderer.DrawText(e.Graphics, item.Subtitle, detail, line, selected ? Theme.OnSelected : Enabled ? Theme.Muted : Theme.Faint, format);
     }

@@ -25,6 +25,12 @@ sealed class FakeWorld : IVpnClient, IIpInfoClient, IRiotLauncher
     public Queue<IpInfo?> Ips = new([Home, Exit]);
     public Exception? ListError, ConnectError, DisconnectError, LaunchError;
     public TaskCompletionSource? ConnectGate, DisconnectGate;
+    public Dictionary<string, IpInfo> Geo = [];
+    public string? Notice { get; set; }
+    public bool IsLeftOn { get; set; }
+    public void ReleaseOnShutdown() => Call("release");
+    public Task<IpInfo> LookupAsync(string ip, CancellationToken ct) =>
+        Geo.TryGetValue(ip, out var i) ? Task.FromResult(i) : throw new HttpRequestException("offline");
     public bool IsInstalled { get; set; } = true;
     public bool IsRunning { get; set; }
 
@@ -41,6 +47,7 @@ sealed class FakeWorld : IVpnClient, IIpInfoClient, IRiotLauncher
         Call("disconnect");
         if (DisconnectGate is not null) await DisconnectGate.Task;
         if (DisconnectError is not null) throw DisconnectError;
+        IsLeftOn = false;
     }
     public Task<IpInfo> GetAsync(CancellationToken ct)
     {

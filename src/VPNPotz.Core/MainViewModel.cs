@@ -10,7 +10,7 @@ namespace VPNPotz.Core;
 
 public enum AppState { Loading, Unavailable, Ready, Connecting, Active, Disconnecting, Stuck }
 
-public sealed class MainViewModel(IVpnClient vpn, LoginSession session, SettingsStore settings) : INotifyPropertyChanged
+public sealed class MainViewModel(IVpnClient vpn, LoginSession session, SettingsStore settings, ILocationImporter? importer = null) : INotifyPropertyChanged
 {
     IReadOnlyList<VpnLocation> all = [];
     VpnLocation? selected;
@@ -19,7 +19,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     LoginStage stage;
     CancellationTokenSource? cancel;
     Task running = Task.CompletedTask;
-    bool closeAnyway, justFinished;
+    bool closeAnyway, justFinished, leftOn;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     void Refresh() => PropertyChanged?.Invoke(this, new(null));
@@ -28,6 +28,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     public string? Error { get; private set; }
     public bool NeedsWindscribe { get; private set; }
     public bool CanConfirmOff { get; private set; }
+    public bool NeedsWireGuard { get; private set; }
     public bool NeedsRiot { get; private set; }
 
     // --- Locations ---
@@ -53,13 +54,13 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     }
 
     public string? EmptyText => Locations.Count > 0 || all.Count == 0 ? null
-        : $"Windscribe does not list “{searchText.Trim()}” for you.";
+        : $"No location matches “{searchText.Trim()}”.";
 
     void Filter()
     {
-        var query = searchText.Trim();
-        var next = all.Where(l => query.Length == 0 || CultureInfo.InvariantCulture.CompareInfo.IndexOf(
-            l.DisplayName, query, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0).ToList();
+        var words = searchText.Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+        var next = all.Where(l => words.All(w => CultureInfo.InvariantCulture.CompareInfo.IndexOf(
+            l.SearchText, w, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0)).ToList();
         if (!next.SequenceEqual(Locations)) Locations = next;
     }
 
@@ -73,6 +74,8 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     public bool IsActive => State == AppState.Active;
     public bool IsBusy => State is AppState.Loading or AppState.Connecting or AppState.Disconnecting;
     public bool CanReload => State is AppState.Ready or AppState.Unavailable;
+    public bool CanImport => importer is not null && CanReload;
+    public bool CanRemove => importer is not null && State == AppState.Ready && selected is { Imported: true };
     public bool IsUnavailable => State == AppState.Unavailable;
 
     public string Headline => State switch
@@ -95,7 +98,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
             : "Open Windscribe, make sure you are signed in and try again.",
         AppState.Connecting => "Riot opens only after the new IP is confirmed.",
         AppState.Active => "Once you are in, press “I'm logged in” to go back to your normal connection.",
-        AppState.Stuck => "Riot was not opened. Disconnect before you play.",
+        AppState.Stuck => leftOn ? "A previous session left it connected. Disconnect before you play." : "Riot was not opened. Disconnect before you play.",
         AppState.Disconnecting => "Going back to your normal connection.",
         _ when justFinished => "The VPN is off. You are playing on your normal connection.",
         _ => selected is null ? "Your Riot login will come from there." : "The VPN is used for the login only. You play on your normal connection.",
@@ -119,7 +122,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     public async Task LoadAsync()
     {
         if (State is not (AppState.Loading or AppState.Ready or AppState.Unavailable)) return;
-        (State, Error, NeedsWindscribe) = (AppState.Loading, null, false);
+        (State, Error, NeedsWindscribe, NeedsWireGuard, NeedsRiot) = (AppState.Loading, null, false, false, false);
         Refresh();
         try
         {
@@ -127,13 +130,52 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
             var wanted = selected?.DisplayName ?? settings.Load().LastLocation;
             selected = all.FirstOrDefault(l => l.DisplayName == wanted);
             State = AppState.Ready;
+            Error = vpn.Notice;
         }
         catch (VpnException e)
         {
             (all, selected, State, NeedsWindscribe) = ([], null, AppState.Unavailable, e is WindscribeNotFoundException);
             if (!NeedsWindscribe) Error = e.Message;
         }
+        if (vpn.IsLeftOn)
+        {
+            session.MarkVpnOn();
+            (State, NeedsWindscribe, CanConfirmOff, leftOn) = (AppState.Stuck, false, true, true);
+        }
         Filter();
+        Refresh();
+    }
+
+    public async Task ImportAsync(IEnumerable<string> files)
+    {
+        if (!CanImport) return;
+        var failed = new List<string>();
+        VpnLocation? added = null;
+        State = AppState.Loading;
+        Refresh();
+        foreach (var file in files)
+        {
+            try { added = await importer!.ImportAsync(file, CancellationToken.None); }
+            catch (VpnException e) { failed.Add($"{System.IO.Path.GetFileName(file)}: {e.Message}"); }
+        }
+        if (added is not null) (selected, searchText) = (added, "");
+        await LoadAsync();
+        if (failed.Count > 0) Error = string.Join("\n", failed);
+        Refresh();
+    }
+
+    public async Task RemoveSelectedAsync()
+    {
+        if (!CanRemove) return;
+        string? problem = null;
+        try
+        {
+            importer!.Remove(selected!);
+            selected = null;
+        }
+        catch (VpnException e) { problem = e.Message; }
+        await LoadAsync();
+        if (problem is not null) Error = problem;
         Refresh();
     }
 
@@ -142,6 +184,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     async Task RunLoginAsync(VpnLocation location)
     {
         using var source = cancel = new CancellationTokenSource();
+        NeedsWireGuard = false;
         (State, Error, NeedsRiot, origin, exit, justFinished, closeAnyway) = (AppState.Connecting, null, false, null, null, false, false);
         stage = LoginStage.CheckingOrigin;
         Refresh();
@@ -155,6 +198,7 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
         {
             Error = e.Message;
             NeedsRiot = e is RiotNotFoundException;
+            NeedsWireGuard = e is WireGuardNotFoundException;
         }
         cancel = null;
         State = StateAfterSession();
@@ -191,11 +235,12 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
         {
             await session.FinishAsync();
             (State, exit, justFinished) = (AppState.Ready, null, !wasStuck);
-            CanConfirmOff = false;
+            (CanConfirmOff, leftOn) = (false, false);
+            if (all.Count == 0) await LoadAsync();
         }
         catch (VpnException e)
         {
-            (State, Error, CanConfirmOff) = (StateAfterSession(), $"Could not disconnect the VPN. {e.Message} Try again or disconnect it in Windscribe.", true);
+            (State, Error, CanConfirmOff) = (StateAfterSession(), $"Could not disconnect the VPN. {e.Message} Try again or disconnect it in your VPN app.", true);
         }
         Refresh();
     }
@@ -205,14 +250,13 @@ public sealed class MainViewModel(IVpnClient vpn, LoginSession session, Settings
     {
         if (!session.IsActive || State is not (AppState.Active or AppState.Stuck)) return;
         session.MarkVpnOff();
-        (State, Error, exit, CanConfirmOff) = (AppState.Ready, null, null, false);
+        (State, Error, exit, CanConfirmOff, leftOn) = (AppState.Ready, null, null, false, false);
         Refresh();
     }
 
-    /// <summary>Windows is shutting down: ask the CLI to disconnect without waiting.</summary>
     public void DisconnectNow()
     {
-        if (session.IsActive) _ = session.FinishAsync();
+        if (session.IsActive) session.ReleaseOnShutdown();
     }
 
     // --- Closing ---

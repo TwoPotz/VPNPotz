@@ -18,17 +18,20 @@ static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
-        var store = new SettingsStore(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VPNPotz", "settings.txt"));
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VPNPotz");
+        var store = new SettingsStore(Path.Combine(folder, "settings.txt"));
         var saved = store.Load();
-        var vpn = new WindscribeClient(new ProcessRunner());
-        if (File.Exists(saved.WindscribePath)) vpn.ExePath = saved.WindscribePath!;
+        var windscribe = new WindscribeClient(new ProcessRunner());
+        if (File.Exists(saved.WindscribePath)) windscribe.ExePath = saved.WindscribePath!;
         var riot = new RiotLauncher { ExePath = File.Exists(saved.RiotPath) ? saved.RiotPath : RiotClientLocator.FindInstalled() };
-        var session = new LoginSession(vpn, new IpInfoClient(IpInfoClient.CreateHttpClient()), riot, TimeSpan.FromSeconds(2));
+        var ip = new IpInfoClient(IpInfoClient.CreateHttpClient());
+        var wireGuard = new WireGuardClient(new WindowsTunnelHost(), ip, Path.Combine(folder, "tunnels"));
+        var vpn = new CombinedVpn(windscribe, wireGuard);
+        var session = new LoginSession(vpn, ip, riot, TimeSpan.FromSeconds(2));
 
-        Application.Run(new MainForm(new MainViewModel(vpn, session, store))
+        Application.Run(new MainForm(new MainViewModel(vpn, session, store, wireGuard))
         {
-            WindscribePicked = path => { vpn.ExePath = path; store.Save(store.Load() with { WindscribePath = path }); },
+            WindscribePicked = path => { windscribe.ExePath = path; store.Save(store.Load() with { WindscribePath = path }); },
             RiotPicked = path => { riot.ExePath = path; store.Save(store.Load() with { RiotPath = path }); },
         });
     }

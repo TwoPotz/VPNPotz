@@ -10,22 +10,23 @@
 
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-007ACC)
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204.8-FFC341)
-![76 tests](https://img.shields.io/badge/tests-76-FF4654)
-![180 KB](https://img.shields.io/badge/size-180%20KB-2E9BE6)
+![113 tests](https://img.shields.io/badge/tests-113-FF4654)
+![209 KB](https://img.shields.io/badge/size-209%20KB-2E9BE6)
 
 </div>
 
-A VPN is useful for a login, but it gets in the way of a match: all your traffic takes the longer route. VPNPotz uses one only for the seconds the login takes. It connects through your free [Windscribe](https://windscribe.com) account, checks that your public IP really changed, opens Riot Client, and disconnects when you are in.
+A VPN is useful for a login, but it gets in the way of a match: all your traffic takes the longer route. VPNPotz uses one only for the seconds the login takes. It connects through your free [Windscribe](https://windscribe.com) account or a WireGuard file from another provider, checks that your public IP really changed, opens Riot Client, and disconnects when you are in.
 
 > **Status: v0.1, not yet tested on Windows with real accounts.** The logic is covered by tests and the interface has been run on Linux through Mono. See [what is left to verify](#status).
 
 ## Highlights
 
 - **Fails safe.** Riot Client never opens until a new public IP has been seen. Any error, cancel or window close disconnects the VPN.
-- **One 180 KB file.** No installer or runtime to download, since .NET Framework 4.8 comes with Windows.
+- **One 209 KB file.** No installer or runtime to download, since .NET Framework 4.8 comes with Windows.
 - **Almost no CPU.** No service, polling or idle timers: about 0.25% of one core at rest, measured on Linux with Mono.
-- **City search with flags.** Ignores case and accents, covers 96 countries, and says so when your account does not have a city.
-- **No credentials.** It never reads or stores a Riot or Windscribe password.
+- **Search by city, state or country.** Ignores case and accents, shows flags for 96 countries and the state of US cities.
+- **Bring your own locations.** Import WireGuard `.conf` files to add cities that your Windscribe plan lacks.
+- **Careful with secrets.** It never reads or stores a Riot or Windscribe password, and encrypts imported WireGuard keys.
 
 ## How it looks
 
@@ -52,7 +53,7 @@ flowchart TD
 
 ## Engineering notes
 
-**From 50 MB to 180 KB.** The first version used Avalonia and shipped its own .NET runtime and graphics engine. It looked right but weighed 50 MB, too much for a tool that runs for a minute. I rebuilt it on WinForms with custom-drawn buttons, list and logo, and replaced modern-only APIs with ones Windows already includes.
+**From 50 MB to 209 KB.** The first version used Avalonia and shipped its own .NET runtime and graphics engine. It looked right but weighed 50 MB, too much for a tool that runs for a minute. I rebuilt it on WinForms with custom-drawn buttons, list and logo, and replaced modern-only APIs with ones Windows already includes.
 
 **The view knows nothing.** `MainViewModel` decides every state and message, and the window only draws it. That lets the whole flow be tested without opening a window or a VPN, including races such as closing the app halfway through a disconnect.
 
@@ -60,14 +61,18 @@ flowchart TD
 
 **A stuck VPN is its own state.** If disconnecting fails, the app does not pretend it worked. It warns that the VPN may still be on, and offers a retry or a way out after checking Windscribe by hand.
 
+**Imported files are not trusted.** A WireGuard file can carry a private key and commands to run. The app refuses files with commands, rebuilds the rest from a short list of known fields, and never prints a key in an error. Files are stored encrypted with Windows DPAPI. The readable copy that WireGuard needs exists only while connected.
+
+**Surviving a crash.** A WireGuard tunnel is a Windows service, so it can outlive the app. At startup the app looks for its own tunnel and asks you to disconnect it before anything else.
+
 **Child processes are awkward.** A command-line tool can finish while a program it started keeps its output open, which looks like a hang. The runner waits for the process itself, gives the output one more second, and stops only the tool, never the Windscribe app.
 
 ### Structure
 
 ```text
-src/VPNPotz.Core     Login flow, view model, Windscribe, IP check, Riot Client, settings
+src/VPNPotz.Core     Login flow, view model, Windscribe, WireGuard, IP check, Riot Client, settings
 src/VPNPotz.App      WinForms window and custom-drawn controls
-tests/               76 xUnit tests with fake VPN, IP and Riot
+tests/               113 xUnit tests with fake VPN, IP and Riot
 download/            Ready-to-run VPNPotz.exe
 docs/                Design document and screenshots
 ```
@@ -87,8 +92,16 @@ You need Windows 10 (1903 or later) or Windows 11, and a Windscribe account.
 The file is not code-signed, so Windows SmartScreen may warn you. You can check the file with `Get-FileHash VPNPotz.exe`, or build it yourself instead.
 
 ```text
-SHA-256  5189e557be0318393e3492fbd39e04e22412266752a46fd8e289669da9e0d10a
+SHA-256  1ac5f1c130b3dd957841df5f83938e3882877896485884aec8d424dc4c8eb4a5
 ```
+
+### Add more cities
+
+1. Install [WireGuard](https://www.wireguard.com/install/).
+2. Download a WireGuard `.conf` file from your VPN provider.
+3. Press **Add WireGuard location** and choose it. The app finds its city and state.
+
+Windows asks for administrator permission when you connect to and disconnect from these locations.
 
 ### Build from source
 
@@ -112,18 +125,20 @@ Still to verify on a real Windows PC:
 
 - [ ] The format of the Windscribe city list, currently assumed to be `Region - City - Nickname`
 - [ ] Which cities a free account can use
+- [ ] Connecting and disconnecting an imported WireGuard location
 - [ ] That Riot keeps the session after the VPN disconnects
 
 ## Limits
 
 - It does not change the region of a Riot account or lower ping.
 - While the VPN is on, all traffic from the PC goes through it.
+- The city of an imported location comes from the server IP, so it is an estimate. The app shows the real exit once connected.
 - If another VPN stays on, the app can mistake its IP for your real one.
 - Logging in from different cities can trigger Riot security checks or locks. Stick to one, and follow Riot's terms.
 
 ## Privacy
 
-The app sends no analytics. It asks [ipinfo.io](https://ipinfo.io) for your public IP during a login, and stores only the last city and program paths in `%LOCALAPPDATA%\VPNPotz\settings.txt`.
+The app sends no analytics. It asks [ipinfo.io](https://ipinfo.io) for your public IP during a login, and for the city of a server when you import a WireGuard file. In `%LOCALAPPDATA%\VPNPotz` it stores the last city, program paths and encrypted WireGuard files. **Remove location** deletes a file.
 
 ## License
 

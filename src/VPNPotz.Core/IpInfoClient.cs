@@ -9,7 +9,12 @@ namespace VPNPotz.Core;
 
 public record IpInfo(string Ip, string City, string Region, string Country);
 
-public interface IIpInfoClient { Task<IpInfo> GetAsync(CancellationToken ct); }
+public interface IIpInfoClient 
+{
+    Task<IpInfo> GetAsync(CancellationToken ct);
+    /// <summary>Where another IP is.</summary>
+    Task<IpInfo> LookupAsync(string ip, CancellationToken ct);
+}
 
 public sealed class IpInfoClient(HttpClient http) : IIpInfoClient
 {
@@ -21,9 +26,13 @@ public sealed class IpInfoClient(HttpClient http) : IIpInfoClient
         return http;
     }
 
-    public async Task<IpInfo> GetAsync(CancellationToken ct)
+    public Task<IpInfo> GetAsync(CancellationToken ct) => ReadAsync("https://ipinfo.io/json", ct);
+
+    public Task<IpInfo> LookupAsync(string ip, CancellationToken ct) => ReadAsync($"https://ipinfo.io/{Uri.EscapeDataString(ip)}/json", ct);
+
+    async Task<IpInfo> ReadAsync(string url, CancellationToken ct)
     {
-        using var response = await http.GetAsync("https://ipinfo.io/json", ct);
+        using var response = await http.GetAsync(url, ct);
         response.EnsureSuccessStatusCode();
         try
         {

@@ -100,7 +100,7 @@ public static class Countries
         "tr:Turkey|Türkiye",
         "tw:Taiwan",
         "ua:Ukraine",
-        "us:US|United States|USA",
+        "us:United States|US|USA",
         "uy:Uruguay",
         "uz:Uzbekistan",
         "ve:Venezuela",
@@ -123,6 +123,10 @@ public static class Countries
                 return index;
         return -1;
     }
+
+    /// <summary>Country name for a two-letter code, or the code itself.</summary>
+    public static string Name(string code) =>
+        Table.FirstOrDefault(r => r.StartsWith(code + ":", StringComparison.OrdinalIgnoreCase))?.Substring(3).Split('|')[0] ?? code;
 
     public static string? Code(string region) => FlagIndex(region) is >= 0 and var i ? Table[i].Substring(0, 2) : null;
 }
