@@ -6,7 +6,7 @@
 
 **Log in to Riot Client from the city you choose, then play on your own connection.**
 
-<a href="https://github.com/TwoPotz/VPNPotz/releases/download/v0.1.0/VPNPotz.exe"><img src="docs/images/download.svg" alt="Download VPNPotz.exe for Windows" width="300"></a>
+<a href="download/VPNPotz.exe?raw=true"><img src="docs/images/download.svg" alt="Download VPNPotz.exe for Windows" width="300"></a>
 
 ![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-007ACC)
 ![C#](https://img.shields.io/badge/C%23-.NET%20Framework%204.8-FFC341)
@@ -68,6 +68,7 @@ flowchart TD
 src/VPNPotz.Core     Login flow, view model, Windscribe, IP check, Riot Client, settings
 src/VPNPotz.App      WinForms window and custom-drawn controls
 tests/               76 xUnit tests with fake VPN, IP and Riot
+download/            Ready-to-run VPNPotz.exe
 docs/                Design document and screenshots
 ```
 
@@ -77,13 +78,17 @@ The app compiles the Core source files directly instead of referencing a library
 
 You need Windows 10 (1903 or later) or Windows 11, and a Windscribe account.
 
-1. **[Download VPNPotz.exe](https://github.com/TwoPotz/VPNPotz/releases/download/v0.1.0/VPNPotz.exe)**. There is nothing to install.
+1. **[Download VPNPotz.exe](download/VPNPotz.exe?raw=true)**. There is nothing to install.
 2. Install [Windscribe](https://windscribe.com/download) and sign in. Turn off any other VPN.
 3. Quit Riot Client, including from the system tray.
 4. Open `VPNPotz.exe`, choose a city and press **Connect and open Riot**.
 5. Sign in to Riot and press **I'm logged in**.
 
-The file is not code-signed, so Windows SmartScreen may warn you. Its SHA-256 is in the [release notes](https://github.com/TwoPotz/VPNPotz/releases/tag/v0.1.0), and you can build it yourself instead.
+The file is not code-signed, so Windows SmartScreen may warn you. You can check the file with `Get-FileHash VPNPotz.exe`, or build it yourself instead.
+
+```text
+SHA-256  5189e557be0318393e3492fbd39e04e22412266752a46fd8e289669da9e0d10a
+```
 
 ### Build from source
 
