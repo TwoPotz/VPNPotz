@@ -30,10 +30,6 @@ $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
 [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen(0, 0, 0, 0, $bitmap.Size)
 $bitmap.Save("$PWD\$(Split-Path (Split-Path $Exe) -Leaf).png")
 
-#TEMP
-$ms = New-Object System.IO.MemoryStream; $bitmap.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
-$b = [Convert]::ToBase64String($ms.ToArray()); for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Output "IMG:$($b.Substring($i, [math]::Min(4000, $b.Length - $i)))" }
-#END
 $p.Refresh()
 if ($p.HasExited) { Write-Output "::error::The app closed with code $($p.ExitCode)"; exit 1 }
 $root = [System.Windows.Automation.AutomationElement]::RootElement

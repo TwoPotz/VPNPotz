@@ -17,7 +17,7 @@
 
 A VPN is useful for a login, but it gets in the way of a match: all your traffic takes the longer route. VPNPotz uses one only for the seconds the login takes. It connects through your free [Windscribe](https://windscribe.com) account or a WireGuard file from another provider, checks that your public IP really changed, opens Riot Client, and disconnects when you are in.
 
-> **Status: v0.1, not yet tested on Windows with real accounts.** The logic is covered by tests and the interface has been run on Linux through Mono. See [what is left to verify](#status).
+> **Status: v0.1, not yet tested with real Windscribe and Riot accounts.** Every push opens the app on a real Windows machine, with a stand-in for Windscribe, and checks that it responds. See [what is left to verify](#status).
 
 ## Highlights
 
@@ -64,6 +64,8 @@ flowchart TD
 **Imported files are not trusted.** A WireGuard file can carry a private key and commands to run. The app refuses files with commands, rebuilds the rest from a short list of known fields, and never prints a key in an error. Files are stored encrypted with Windows DPAPI. The readable copy that WireGuard needs exists only while connected.
 
 **Surviving a crash.** A WireGuard tunnel is a Windows service, so it can outlive the app. At startup the app looks for its own tunnel and asks you to disconnect it before anything else.
+
+**Mono is not Windows.** The first build passed its tests and ran on Linux, then crashed on a real PC: measuring the screen DPI created the window before its controls existed. CI now opens the app on Windows, clicks its main button and checks that Riot stays closed when the IP does not change.
 
 **Child processes are awkward.** A command-line tool can finish while a program it started keeps its output open, which looks like a hang. The runner waits for the process itself, gives the output one more second, and stops only the tool, never the Windscribe app.
 
