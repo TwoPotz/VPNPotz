@@ -4,6 +4,10 @@ $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'This script writes to Program Files. Run it in CI only.' }
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms, UIAutomationClient, UIAutomationTypes
 
+Add-Type 'public class Mouse {
+    [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, int e); }'
+
 $cli = 'C:\Program Files\Windscribe\windscribe-cli.exe'
 if (-not (Test-Path $cli)) {
     New-Item -ItemType Directory -Force (Split-Path $cli) | Out-Null
@@ -26,6 +30,10 @@ $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
 [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen(0, 0, 0, 0, $bitmap.Size)
 $bitmap.Save("$PWD\$(Split-Path (Split-Path $Exe) -Leaf).png")
 
+#TEMP
+$ms = New-Object System.IO.MemoryStream; $bitmap.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+$b = [Convert]::ToBase64String($ms.ToArray()); for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Output "IMG:$($b.Substring($i, [math]::Min(4000, $b.Length - $i)))" }
+#END
 $p.Refresh()
 if ($p.HasExited) { Write-Output "::error::The app closed with code $($p.ExitCode)"; exit 1 }
 $root = [System.Windows.Automation.AutomationElement]::RootElement
@@ -39,7 +47,9 @@ $memory = [math]::Round($p.PrivateMemorySize64 / 1MB)
 $result = ''
 $button = $root.FindAll('Descendants', $mine) | Where-Object { $_.Current.Name -eq 'Connect and open Riot' } | Select-Object -First 1
 if ($button) {
-    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $spot = $button.Current.BoundingRectangle
+    [Mouse]::SetCursorPos($spot.X + $spot.Width / 2, $spot.Y + $spot.Height / 2) | Out-Null
+    [Mouse]::mouse_event(2, 0, 0, 0, 0); [Mouse]::mouse_event(4, 0, 0, 0, 0)
     for ($i = 0; $i -lt 40 -and -not $result; $i++) {
         Start-Sleep 1
         $result = $root.FindAll('Descendants', $mine) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'Riot was not opened|Could not' } | Select-Object -First 1
