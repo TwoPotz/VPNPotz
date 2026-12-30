@@ -1,0 +1,29 @@
+name: Windows
+on: push
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Open the shipped app
+        shell: powershell
+        run: ./tests/smoke.ps1 download/VPNPotz.exe
+      - name: Unit tests
+        run: dotnet test --project tests/VPNPotz.Core.Tests
+      - name: Build
+        run: dotnet build src/VPNPotz.App -c Release -o publish
+      - name: Open the built app
+        shell: powershell
+        run: ./tests/smoke.ps1 publish/VPNPotz.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: "*.png"
+          if-no-files-found: ignore
